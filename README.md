@@ -6,7 +6,7 @@ Shared bucket list and memory log web app for **K** and **D**, combining Apple R
 
 - [`index.html`](index.html) — App shell, PWA/iOS/Android meta tags, mobile-only download gate, passcode gate, adaptive sheets/modals, and photo lightbox
 - [`styles.css`](styles.css) — Warm charcoal/espresso dark-mode design tokens, `100dvh` & safe-area insets, `>= 16px` input sizing, `44px` touch targets, and Polaroid framing
-- [`app.js`](app.js) — Passcode gate (`K@nd33`), mobile-only install enforcement, Firebase Firestore real-time `onSnapshot` sync + `localStorage` fallback, and HTML5 Canvas EXIF-aware JPEG photo compression (`<= 800px`)
+- [`app.js`](app.js) — Passcode gate (salted SHA-256 hash only; re-asked on each launch), mobile-only install enforcement, Firebase Firestore real-time `onSnapshot` sync + `localStorage` fallback, and HTML5 Canvas EXIF-aware JPEG photo compression (`<= 800px`)
 - [`manifest.webmanifest`](manifest.webmanifest) & [`sw.js`](sw.js) — Standalone mobile app manifest and offline-capable service worker
 - [`icons/`](icons/) — Custom mobile app logo (`icon-512.png`, `icon-maskable-512.png`, `icon-192.png`, `apple-touch-icon.png`, `logo.svg`)
 
@@ -27,7 +27,7 @@ cd /home/xephyr/our-side-quests
 python3 -m http.server 8080
 ```
 
-Open `http://localhost:8080` and unlock with `K@nd33`.
+Open `http://localhost:8080` and unlock with the shared passcode.
 
 ## Enable Free Real-Time Sync Across Devices (Firebase Spark Plan)
 
