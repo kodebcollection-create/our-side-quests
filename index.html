@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
+  <!-- PWA / Home Screen Meta Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Side Quests" />
+  <meta name="theme-color" content="#141211" />
+  <meta name="description" content="Our Side Quests — Shared bucket list & memory log for K & D." />
+
+  <title>Our Side Quests 😉️😉️</title>
+
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/logo.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <!-- Google Fonts: Plus Jakarta Sans + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            espresso: '#141211',
+            cocoa: '#1D1A18',
+            elevated: '#24201E',
+            hairline: '#2E2926',
+            cream: '#F5F1ED',
+            taupe: '#9E958E',
+            crimson: '#E63946',
+            mint: '#2CE69B'
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons (functional UI icons only) -->
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+
+  <!-- Firebase Compat SDK (Firestore real-time sync; localStorage fallback activates automatically if unconfigured) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="bg-[#141211] text-[#F5F1ED] font-sans antialiased selection:bg-[#E63946]/30 selection:text-[#F5F1ED]">
+
+  <!-- =========================================================
+       0. MOBILE-ONLY DOWNLOAD / INSTALL GATE
+       Shown only when opened inside a phone browser (not standalone app)
+       ========================================================= -->
+  <section id="mobile-install-gate" class="gate-screen hidden fixed inset-0 z-50 flex items-center justify-center bg-[#141211] px-4">
+    <div class="w-full max-w-[360px] rounded-2xl bg-[#1D1A18] border border-[#2E2926] p-6 shadow-2xl">
+      <div class="flex items-center gap-4 mb-5">
+        <img
+          src="./icons/icon-512.png"
+          alt="Our Side Quests mobile app icon"
+          class="w-[72px] h-[72px] rounded-[18px] border border-[#2E2926] shrink-0"
+        />
+        <div class="min-w-0">
+          <span class="block font-mono text-[11px] uppercase tracking-wider text-[#9E958E] mb-1">Mobile App</span>
+          <h1 class="text-lg font-extrabold tracking-tight text-[#F5F1ED] leading-tight">Our Side Quests 😉️😉️</h1>
+          <p class="font-mono text-[11px] text-[#9E958E] mt-1">K &amp; D · Standalone App</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-[#9E958E] leading-relaxed mb-5">
+        On your phone, this runs exclusively as an installed mobile app instead of a browser tab.
+      </p>
+
+      <!-- Android One-Tap Install Button (when browser triggers beforeinstallprompt) -->
+      <div id="android-install-box" class="hidden space-y-3">
+        <button
+          type="button"
+          id="btn-install-mobile-app"
+          class="touch-target w-full flex items-center justify-center gap-2 rounded-xl bg-[#F5F1ED] px-4 py-3 text-sm font-bold text-[#141211] whitespace-nowrap hover:bg-[#F5F1ED]/90 transition-colors"
+        >
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Download Mobile App</span>
+        </button>
+        <p id="install-status-text" class="text-xs text-[#9E958E] text-center leading-relaxed"></p>
+      </div>
+
+      <!-- iOS / Manual Fallback Install Instructions -->
+      <div id="manual-install-steps" class="rounded-xl bg-[#141211] border border-[#2E2926] p-4 space-y-2.5 text-xs text-[#F5F1ED]/90 leading-relaxed">
+        <p id="manual-install-title" class="font-bold text-[#F5F1ED]">How to download on your phone:</p>
+        <ol id="manual-install-list" class="space-y-2 text-[#9E958E] list-decimal list-inside"></ol>
+      </div>
+
+      <p id="install-protocol-note" class="hidden mt-3 font-mono text-[11px] text-[#E63946] leading-relaxed">
+        Host over HTTPS (GitHub Pages, Netlify, Vercel) so your phone can install this app.
+      </p>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       1. FULL-SCREEN PASSCODE GATE
+       ========================================================= -->
+  <section id="passcode-gate" class="gate-screen hidden fixed inset-0 z-50 flex items-center justify-center bg-[#141211] px-4">
+    <div id="gate-card" class="w-full max-w-[360px] rounded-2xl bg-[#1D1A18] border border-[#2E2926] p-6 sm:p-7 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-2.5">
+          <img src="./icons/icon-192.png" alt="Side Quests logo" class="w-8 h-8 rounded-lg border border-[#2E2926]" />
+          <div class="flex items-center">
+            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#E63946] text-[10px] font-bold text-[#F5F1ED]">K</span>
+            <span class="inline-flex h-5 w-5 -ml-2 items-center justify-center rounded-full bg-[#2CE69B] text-[10px] font-bold text-[#141211] ring-2 ring-[#1D1A18]">D</span>
+          </div>
+        </div>
+        <span class="font-mono text-[11px] uppercase tracking-wider text-[#9E958E]">Private Log</span>
+      </div>
+
+      <h1 class="text-xl font-bold tracking-tight text-[#F5F1ED] mb-1.5">Our Side Quests 😉️😉️</h1>
+      <p class="text-sm text-[#9E958E] mb-6 leading-relaxed">Enter the shared passcode to unlock our quests and memories.</p>
+
+      <form id="passcode-form" class="space-y-4" novalidate>
+        <div>
+          <label for="passcode-input" class="sr-only">Shared Passcode</label>
+          <div class="relative flex items-center">
+            <input
+              id="passcode-input"
+              type="password"
+              autocomplete="current-password"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="Passcode"
+              class="app-input w-full rounded-xl bg-[#141211] border border-[#2E2926] pl-4 pr-12 py-3 text-[#F5F1ED] placeholder-[#9E958E]/60 focus:outline-none focus:border-[#F5F1ED]"
+              required
+            />
+            <button
+              type="button"
+              id="toggle-passcode-visibility"
+              aria-label="Show passcode"
+              class="touch-target absolute right-1 flex items-center justify-center rounded-lg text-[#9E958E] hover:text-[#F5F1ED] transition-colors"
+            >
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <p id="passcode-error" class="mt-2 min-h-[1.25rem] text-xs font-medium text-[#E63946]" role="alert"></p>
+        </div>
+
+        <button
+          type="submit"
+          class="touch-target w-full rounded-xl bg-[#F5F1ED] px-4 py-3 text-sm font-bold text-[#141211] whitespace-nowrap hover:bg-[#F5F1ED]/90 active:opacity-90 transition-colors"
+        >
+          Unlock Quests
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       MAIN APP SHELL (Centered 540px Single-Column Feed)
+       ========================================================= -->
+  <div id="app-shell" class="hidden min-h-[100dvh] flex flex-col">
+
+    <!-- 2. STICKY MINIMAL TOP BAR -->
+    <header class="sticky-topbar sticky top-0 z-30 bg-[#141211]/95 backdrop-blur-md border-b border-[#2E2926]">
+      <div class="mx-auto w-full max-w-[540px] px-4 pt-3 pb-3">
+        <!-- Title + Live Counter -->
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-[#F5F1ED] truncate">
+              Our Side Quests 😉️😉️
+            </h1>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="sync-indicator" class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#1D1A18] border border-[#2E2926] px-2 py-0.5 font-mono text-[10px] text-[#9E958E]" title="Storage status">
+              <span id="sync-dot" class="h-1.5 w-1.5 rounded-full bg-[#9E958E]"></span>
+              <span id="sync-label">Local</span>
+            </span>
+            <div id="quest-counter" class="font-mono text-xs font-medium text-[#9E958E] whitespace-nowrap">
+              0 Upcoming · 0 Done
+            </div>
+          </div>
+        </div>
+
+        <!-- Segmented Tab Bar (Solid Active Fill) -->
+        <nav aria-label="Views" class="grid grid-cols-3 gap-1 rounded-xl bg-[#1D1A18] border border-[#2E2926] p-1 mb-2.5">
+          <button
+            type="button"
+            data-tab="upcoming"
+            class="tab-btn touch-target rounded-lg px-2 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+          >
+            Upcoming
+          </button>
+          <button
+            type="button"
+            data-tab="diary"
+            class="tab-btn touch-target rounded-lg px-2 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+          >
+            Memory Diary
+          </button>
+          <button
+            type="button"
+            data-tab="highlights"
+            class="tab-btn touch-target rounded-lg px-2 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors"
+          >
+            Highlights ★
+          </button>
+        </nav>
+
+        <!-- Compact Horizontal Filter & Sort Row -->
+        <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+          <div class="flex items-center gap-1.5 shrink-0" role="group" aria-label="Filter quests">
+            <button type="button" data-filter="all" class="filter-btn touch-target-compact rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors">
+              All
+            </button>
+            <button type="button" data-filter="K" class="filter-btn touch-target-compact rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors">
+              K
+            </button>
+            <button type="button" data-filter="D" class="filter-btn touch-target-compact rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors">
+              D
+            </button>
+            <button type="button" data-filter="retry" class="filter-btn touch-target-compact rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors">
+              Worth a Retry
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1 shrink-0 rounded-full bg-[#1D1A18] border border-[#2E2926] p-0.5" role="group" aria-label="Sort quests">
+            <button type="button" data-sort="date" class="sort-btn touch-target-compact rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors">
+              Date
+            </button>
+            <button type="button" data-sort="rank" class="sort-btn touch-target-compact rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors">
+              Highest Rank
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- FEED CONTENT -->
+    <main class="flex-1 mx-auto w-full max-w-[540px] px-4 pt-4 pb-28">
+      <div id="feed-container" class="space-y-3"></div>
+    </main>
+
+    <!-- 6. FLOATING ACTION BUTTON (+) -->
+    <button
+      id="fab-add"
+      type="button"
+      aria-label="Add new side quest"
+      class="fab-button fixed z-30 flex h-[56px] w-[56px] items-center justify-center rounded-full bg-[#F5F1ED] text-[#141211] shadow-[0_8px_24px_rgba(0,0,0,0.55)] hover:bg-[#F5F1ED]/90 active:scale-95 transition-colors"
+    >
+      <i data-lucide="plus" class="w-6 h-6 stroke-[2.5]"></i>
+    </button>
+  </div>
+
+  <!-- =========================================================
+       ADAPTIVE SHEET / MODAL: COMPOSER (ADD / EDIT UPCOMING)
+       ========================================================= -->
+  <div id="composer-backdrop" class="sheet-backdrop fixed inset-0 z-40 hidden bg-black/70 backdrop-blur-[2px]" aria-hidden="true">
+    <div
+      id="composer-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="composer-title"
+      class="adaptive-sheet bg-[#24201E] border border-[#2E2926] text-[#F5F1ED] shadow-2xl"
+    >
+      <div class="sm:hidden flex justify-center pt-2.5 pb-1">
+        <span class="h-1 w-10 rounded-full bg-[#9E958E]/40"></span>
+      </div>
+
+      <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[#2E2926]">
+        <h2 id="composer-title" class="text-base font-bold tracking-tight">New Side Quest</h2>
+        <button
+          type="button"
+          id="composer-close"
+          aria-label="Close composer"
+          class="touch-target flex items-center justify-center rounded-lg text-[#9E958E] hover:text-[#F5F1ED] transition-colors"
+        >
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="composer-form" class="p-5 space-y-5 overflow-y-auto flex-1">
+        <!-- 1. Suggested By -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-[#9E958E] mb-2">Suggested By</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-person="K"
+              class="person-toggle touch-target rounded-xl px-4 py-2.5 text-sm font-bold whitespace-nowrap transition-colors"
+            >
+              K
+            </button>
+            <button
+              type="button"
+              data-person="D"
+              class="person-toggle touch-target rounded-xl px-4 py-2.5 text-sm font-bold whitespace-nowrap transition-colors"
+            >
+              D
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. The Quest / Idea -->
+        <div>
+          <label for="quest-title-input" class="block text-xs font-semibold uppercase tracking-wider text-[#9E958E] mb-2">
+            The Quest / Idea
+          </label>
+          <input
+            id="quest-title-input"
+            type="text"
+            maxlength="140"
+            placeholder="Midnight ramen run, pottery class..."
+            class="app-input w-full rounded-xl bg-[#141211] border border-[#2E2926] px-4 py-3 text-[#F5F1ED] placeholder-[#9E958E]/60 focus:outline-none focus:border-[#F5F1ED]"
+            required
+          />
+        </div>
+
+        <!-- 3. Description (Optional) -->
+        <div>
+          <label for="quest-description-input" class="block text-xs font-semibold uppercase tracking-wider text-[#9E958E] mb-2">
+            Description <span class="normal-case font-normal text-[#9E958E]/70">(Optional)</span>
+          </label>
+          <textarea
+            id="quest-description-input"
+            rows="2"
+            maxlength="400"
+            placeholder="No link? Describe the spot, vibe, or what to bring..."
+            class="app-input w-full rounded-xl bg-[#141211] border border-[#2E2926] px-4 py-2.5 text-[#F5F1ED] placeholder-[#9E958E]/60 focus:outline-none focus:border-[#F5F1ED] resize-y"
+          ></textarea>
+        </div>
+
+        <!-- 4. When + Someday Toggle -->
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <label for="quest-date-input" class="text-xs font-semibold uppercase tracking-wider text-[#9E958E]">
+              When
+            </label>
+            <button
+              type="button"
+              id="someday-toggle"
+              class="touch-target-compact rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors"
+            >
+              Someday / Unscheduled
+            </button>
+          </div>
+          <input
+            id="quest-date-input"
+            type="datetime-local"
+            class="app-input font-mono w-full rounded-xl bg-[#141211] border border-[#2E2926] px-4 py-3 text-[#F5F1ED] focus:outline-none focus:border-[#F5F1ED]"
+          />
+        </div>
+
+        <!-- 5. Instagram / TikTok Reel Link (Optional) -->
+        <div>
+          <label for="quest-reel-input" class="block text-xs font-semibold uppercase tracking-wider text-[#9E958E] mb-2">
+            Instagram / TikTok Reel Link <span class="normal-case font-normal text-[#9E958E]/70">(Optional)</span>
+          </label>
+          <input
+            id="quest-reel-input"
+            type="url"
+            inputmode="url"
+            placeholder="https://www.instagram.com/reel/..."
+            class="app-input w-full rounded-xl bg-[#141211] border border-[#2E2926] px-4 py-3 text-[#F5F1ED] placeholder-[#9E958E]/60 focus:outline-none focus:border-[#F5F1ED]"
+          />
+        </div>
+
+        <p id="composer-error" class="text-xs font-medium text-[#E63946] min-h-[1rem]"></p>
+
+        <div class="sheet-footer flex items-center gap-2 pt-1">
+          <button
+            type="submit"
+            id="composer-submit"
+            class="touch-target flex-1 rounded-xl bg-[#F5F1ED] px-4 py-3 text-sm font-bold text-[#141211] whitespace-nowrap hover:bg-[#F5F1ED]/90 transition-colors"
+          >
+            Add Quest
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       ADAPTIVE SHEET / MODAL: POST-COMPLETION REVIEW
+       ========================================================= -->
+  <div id="review-backdrop" class="sheet-backdrop fixed inset-0 z-40 hidden bg-black/70 backdrop-blur-[2px]" aria-hidden="true">
+    <div
+      id="review-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="review-heading"
+      class="adaptive-sheet bg-[#24201E] border border-[#2E2926] text-[#F5F1ED] shadow-2xl"
+    >
+      <div class="sm:hidden flex justify-center pt-2.5 pb-1">
+        <span class="h-1 w-10 rounded-full bg-[#9E958E]/40"></span>
+      </div>
+
+      <div class="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-[#2E2926]">
+        <div class="min-w-0">
+          <span id="review-kicker" class="block font-mono text-[11px] uppercase tracking-wider text-[#9E958E] mb-0.5">Quest Completed</span>
+          <h2 id="review-heading" class="text-base font-bold tracking-tight text-[#F5F1ED] truncate">Log Memory</h2>
+          <p id="review-quest-description" class="hidden mt-1 text-xs text-[#9E958E] leading-relaxed"></p>
+        </div>
+        <button
+          type="button"
+          id="review-close"
+          aria-label="Close review"
+          class="touch-target shrink-0 flex items-center justify-center rounded-lg text-[#9E958E] hover:text-[#F5F1ED] transition-colors"
+        >
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="review-form" class="p-5 space-y-5 overflow-y-auto flex-1">
+        <!-- 1. Worth a Retry? -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-[#9E958E] mb-2">Worth a Retry?</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-retry="true"
+              class="retry-toggle touch-target rounded-xl px-3 py-2.5 text-sm font-bold whitespace-nowrap transition-colors"
+            >
+              Worth a Retry
+            </button>
+            <button
+              type="button"
+              data-retry="false"
+              class="retry-toggle touch-target rounded-xl px-3 py-2.5 text-sm font-bold whitespace-nowrap transition-colors"
+            >
+              One &amp; Done
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Rank (1–10 Tap Pills) -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#9E958E]">Rank (1–10)</span>
+            <span id="rank-selected-label" class="font-mono text-xs font-bold text-[#F5F1ED]">8/10</span>
+          </div>
+          <div id="rank-pills-grid" class="grid grid-cols-5 gap-2">
+            <!-- Populated 1-10 in JS -->
+          </div>
+        </div>
+
+        <!-- 3. Quick Notes / Memories -->
+        <div>
+          <label for="review-notes-input" class="block text-xs font-semibold uppercase tracking-wider text-[#9E958E] mb-2">
+            Quick Notes / Memories
+          </label>
+          <textarea
+            id="review-notes-input"
+            rows="3"
+            maxlength="800"
+            placeholder="What happened? Best moment, inside jokes, why it earned this score..."
+            class="app-input w-full rounded-xl bg-[#141211] border border-[#2E2926] px-4 py-3 text-[#F5F1ED] placeholder-[#9E958E]/60 focus:outline-none focus:border-[#F5F1ED] resize-y"
+          ></textarea>
+        </div>
+
+        <!-- 4. Photo Upload (Optional) -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-[#9E958E] mb-2">
+            Memory Photo <span class="normal-case font-normal text-[#9E958E]/70">(Optional)</span>
+          </span>
+
+          <input id="review-photo-input" type="file" accept="image/*" capture="environment" class="sr-only" />
+
+          <div id="photo-preview-box" class="hidden mb-2.5 relative rounded-xl overflow-hidden border border-[#2E2926] bg-[#141211]">
+            <img id="photo-preview-img" src="" alt="Memory preview" class="w-full max-h-52 object-cover" />
+            <button
+              type="button"
+              id="remove-photo-btn"
+              aria-label="Remove photo"
+              class="touch-target absolute top-2 right-2 flex items-center justify-center rounded-full bg-[#141211]/85 border border-[#2E2926] text-[#F5F1ED] hover:bg-[#E63946] transition-colors"
+            >
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <label
+            for="review-photo-input"
+            id="photo-upload-label"
+            class="touch-target flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2E2926] bg-[#141211] px-4 py-3 text-sm font-semibold text-[#F5F1ED] hover:border-[#9E958E] transition-colors whitespace-nowrap"
+          >
+            <i data-lucide="camera" class="w-4 h-4 text-[#9E958E]"></i>
+            <span id="photo-upload-text">Add Memory Photo</span>
+          </label>
+          <p id="photo-status" class="mt-1.5 font-mono text-[11px] text-[#9E958E] min-h-[1rem]"></p>
+        </div>
+
+        <p id="review-error" class="text-xs font-medium text-[#E63946] min-h-[1rem]"></p>
+
+        <div class="sheet-footer flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            id="reopen-quest-btn"
+            class="hidden touch-target rounded-xl border border-[#2E2926] bg-[#141211] px-4 py-3 text-sm font-semibold text-[#9E958E] whitespace-nowrap hover:text-[#F5F1ED] hover:border-[#9E958E] transition-colors"
+          >
+            Move Back
+          </button>
+          <button
+            type="submit"
+            id="review-submit"
+            class="touch-target flex-1 rounded-xl bg-[#F5F1ED] px-4 py-3 text-sm font-bold text-[#141211] whitespace-nowrap hover:bg-[#F5F1ED]/90 transition-colors"
+          >
+            Save to Diary
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       FULL-SCREEN PHOTO LIGHTBOX
+       ========================================================= -->
+  <div id="lightbox" class="fixed inset-0 z-50 hidden flex-col bg-[#141211]/95 backdrop-blur-md p-4" role="dialog" aria-modal="true" aria-label="Memory photo viewer">
+    <div class="flex items-center justify-between max-w-[680px] w-full mx-auto pb-3">
+      <div class="min-w-0 pr-3">
+        <p id="lightbox-title" class="text-sm font-bold text-[#F5F1ED] truncate"></p>
+        <p id="lightbox-meta" class="font-mono text-xs text-[#9E958E]"></p>
+      </div>
+      <button
+        type="button"
+        id="lightbox-close"
+        aria-label="Close photo"
+        class="touch-target shrink-0 flex items-center justify-center rounded-full bg-[#1D1A18] border border-[#2E2926] text-[#F5F1ED] hover:bg-[#24201E] transition-colors"
+      >
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div class="flex-1 flex items-center justify-center min-h-0 max-w-[680px] w-full mx-auto">
+      <img id="lightbox-img" src="" alt="Full memory photo" class="max-h-full max-w-full rounded-xl border border-[#2E2926] object-contain" />
+    </div>
+    <p id="lightbox-notes" class="hidden max-w-[680px] w-full mx-auto pt-3 text-center text-xs sm:text-sm text-[#F5F1ED]/90 leading-relaxed line-clamp-3"></p>
+  </div>
+
+  <!-- Toast Notification Pill -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>

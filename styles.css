@@ -1,0 +1,319 @@
+/* ==========================================================================
+   Our Side Quests — Design System & Cross-Platform Craft
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #141211;
+  --bg-card: #1D1A18;
+  --bg-elevated: #24201E;
+  --border-hairline: #2E2926;
+  --text-primary: #F5F1ED;
+  --text-muted: #9E958E;
+  --color-k: #E63946;
+  --color-d: #2CE69B;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  overscroll-behavior-y: contain;
+}
+
+body.sheet-open {
+  overflow: hidden;
+}
+
+:focus-visible {
+  outline: 2px solid #2CE69B;
+  outline-offset: 2px;
+}
+
+/* Safe-area support for iPhone/Android notches and home indicators */
+.gate-screen {
+  min-height: 100dvh;
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+
+.sticky-topbar {
+  padding-top: env(safe-area-inset-top);
+}
+
+main {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+}
+
+/* Floating Action Button respects safe areas and aligns near feed on wide screens */
+.fab-button {
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  right: calc(20px + env(safe-area-inset-right));
+  touch-action: manipulation;
+}
+
+@media (min-width: 640px) {
+  .fab-button {
+    right: max(24px, calc(50vw - 270px + 16px));
+    bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Prevent iOS Safari auto-zoom (16px minimum on all form controls) */
+.app-input,
+input[type="text"],
+input[type="password"],
+input[type="url"],
+input[type="date"],
+input[type="datetime-local"],
+textarea,
+select {
+  font-size: 16px !important;
+  line-height: 1.4;
+  color-scheme: dark;
+  touch-action: manipulation;
+}
+
+/* Native date/time icon visibility in dark mode */
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85) sepia(0.08) saturate(0.4);
+  cursor: pointer;
+}
+
+input[type="datetime-local"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Minimum 44px touch targets & eliminate 300ms tap delay */
+button,
+a,
+label[for],
+[role="button"] {
+  touch-action: manipulation;
+}
+
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.touch-target-compact {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Hide horizontal scrollbar in filter strip while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ==========================================================================
+   Passcode Gate Wrong Entry Shake
+   ========================================================================== */
+@keyframes gate-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-8px); }
+  36% { transform: translateX(8px); }
+  54% { transform: translateX(-6px); }
+  72% { transform: translateX(6px); }
+  90% { transform: translateX(-3px); }
+}
+
+.shake-error {
+  animation: gate-shake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* ==========================================================================
+   Apple Reminders Completion Ring
+   ========================================================================== */
+.reminder-ring-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 9999px;
+}
+
+.reminder-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 2px solid currentColor;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.reminder-ring svg {
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 150ms ease, transform 180ms ease;
+}
+
+.reminder-ring-btn:hover .reminder-ring {
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.reminder-ring-btn.is-completing .reminder-ring {
+  background-color: currentColor;
+  transform: scale(1.06);
+}
+
+.reminder-ring-btn.is-completing .reminder-ring svg {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ==========================================================================
+   Adaptive Sheet (Mobile Bottom Sheet) & Modal (Tablet/Desktop)
+   ========================================================================== */
+.sheet-backdrop {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet-backdrop.hidden {
+  display: none !important;
+}
+
+.adaptive-sheet {
+  width: 100%;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: none;
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: sheet-slide-up 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 640px) {
+  .sheet-backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .adaptive-sheet {
+    max-width: 480px;
+    max-height: 88dvh;
+    border-radius: 18px;
+    border-bottom: 1px solid var(--border-hairline);
+    padding-bottom: 0;
+    animation: modal-appear 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modal-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ==========================================================================
+   Polaroid Film Frame (Highlights ★)
+   ========================================================================== */
+.polaroid-frame {
+  background-color: #F5F1ED;
+  color: #141211;
+  padding: 14px 14px 20px 14px;
+  border-radius: 4px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.polaroid-photo-well {
+  background-color: #141211;
+  border: 1px solid rgba(20, 18, 17, 0.12);
+  overflow: hidden;
+}
+
+/* Lightbox safe-area support */
+#lightbox {
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+/* 3-line truncation for Memory Diary preview */
+.diary-notes-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Floating Toast Notification Pill */
+.toast {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(12px);
+  background-color: var(--text-primary);
+  color: var(--bg-canvas);
+  border-radius: 9999px;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 180ms ease, transform 180ms ease, visibility 180ms ease;
+}
+
+.toast.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
