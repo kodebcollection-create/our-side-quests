@@ -2,9 +2,19 @@
    SETUP BLOCK — PASSCODE & FREE REAL-TIME FIREBASE SYNC
    ==========================================================================
    1. PASSCODE:
-      Shared gate password for K & D. Change this string anytime and redeploy.
+      Only a salted SHA-256 hash is stored here, never the passcode itself.
+      To change the passcode, compute SHA-256 of "<SALT>:<new passcode>" (hex) and
+      paste it below, e.g. in a browser console:
+        crypto.subtle.digest("SHA-256", new TextEncoder().encode("SALT:newpass"))
+          .then(b => console.log([...new Uint8Array(b)].map(x => x.toString(16).padStart(2,"0")).join("")))
+      The app asks for the passcode on every fresh launch and after being away
+      for more than LOCK_AFTER_AWAY_MS.
    ========================================================================== */
-const APP_PASSCODE = "K@nd33";
+const PASSCODE_SALT = "osq-LJUlqNIkpIkeF2h2";
+const PASSCODE_HASH = "fc8f5beb930083c4ca954d17a4eeab12ebd6bdff3c6cbdf351963c5fddb6065b";
+const LOCK_AFTER_AWAY_MS = 5 * 60 * 1000; // re-lock after 5 minutes in the background
+const SESSION_UNLOCKED_KEY = "osq_session_unlocked_v2";
+const SESSION_HIDDEN_AT_KEY = "osq_hidden_at_v2";
 
 /* ==========================================================================
    2. FIREBASE FIRESTORE SETUP (100% Free Spark Plan — No Storage Bucket Needed):
@@ -157,7 +167,7 @@ function showToast(message) {
   toastTimer = setTimeout(() => {
     dom.toast.classList.remove("show");
     toastTimer = null;
-  }, 2400);
+  }, 3500);
 }
 
 let deferredInstallPrompt = null;
@@ -201,7 +211,8 @@ function startPasscodeOrApp() {
   if (dom.mobileInstallGate) {
     dom.mobileInstallGate.classList.add("hidden");
   }
-  if (localStorage.getItem(STORAGE_UNLOCKED_KEY) === "true") {
+  try { localStorage.removeItem(STORAGE_UNLOCKED_KEY); } catch {} // retire the old "stay unlocked forever" flag
+  if (isSessionUnlocked()) {
     unlockApp();
   } else {
     dom.passcodeGate.classList.remove("hidden");
@@ -300,13 +311,32 @@ function refreshIcons() {
 /* ==========================================================================
    1. PASSCODE GATE LOGIC
    ========================================================================== */
-function handlePasscodeSubmit(e) {
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function isSessionUnlocked() {
+  try { return sessionStorage.getItem(SESSION_UNLOCKED_KEY) === "true"; } catch { return false; }
+}
+
+async function handlePasscodeSubmit(e) {
   e.preventDefault();
   const entered = dom.passcodeInput.value;
 
-  if (entered === APP_PASSCODE) {
+  let ok = false;
+  try {
+    ok = (await sha256Hex(`${PASSCODE_SALT}:${entered}`)) === PASSCODE_HASH;
+  } catch (err) {
+    console.error("Passcode check unavailable (needs https):", err);
+    dom.passcodeError.textContent = "Cannot verify passcode here. Open the https:// site.";
+    return;
+  }
+
+  if (ok) {
     dom.passcodeError.textContent = "";
-    localStorage.setItem(STORAGE_UNLOCKED_KEY, "true");
+    dom.passcodeInput.value = "";
+    try { sessionStorage.setItem(SESSION_UNLOCKED_KEY, "true"); } catch {}
     unlockApp();
     showToast("Welcome back, K + D");
     return;
@@ -320,6 +350,27 @@ function handlePasscodeSubmit(e) {
   dom.passcodeInput.select();
 }
 
+function lockApp() {
+  try { sessionStorage.removeItem(SESSION_UNLOCKED_KEY); } catch {}
+  dom.appShell.classList.add("hidden");
+  dom.passcodeGate.classList.remove("hidden");
+  dom.passcodeInput.value = "";
+  dom.passcodeError.textContent = "";
+}
+
+// Lock again if the app was in the background for too long.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    try { sessionStorage.setItem(SESSION_HIDDEN_AT_KEY, String(Date.now())); } catch {}
+    return;
+  }
+  let hiddenAt = 0;
+  try { hiddenAt = Number(sessionStorage.getItem(SESSION_HIDDEN_AT_KEY)) || 0; } catch {}
+  if (hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_AWAY_MS && isSessionUnlocked()) {
+    lockApp();
+  }
+});
+
 function togglePasscodeVisibility() {
   const isPassword = dom.passcodeInput.type === "password";
   dom.passcodeInput.type = isPassword ? "text" : "password";
@@ -331,7 +382,10 @@ function togglePasscodeVisibility() {
 function unlockApp() {
   dom.passcodeGate.classList.add("hidden");
   dom.appShell.classList.remove("hidden");
-  initDataStore();
+  if (!state.dataStoreStarted) {
+    state.dataStoreStarted = true;
+    initDataStore();
+  }
   renderAll();
 }
 
@@ -466,11 +520,22 @@ async function saveQuest(quest) {
   const payload = { ...quest, updatedAt: Date.now() };
 
   if (state.useFirebase && state.db) {
-    const write = state.db.collection(FIRESTORE_COLLECTION).doc(payload.id).set(payload);
-    const timeout = new Promise((_, reject) =>
-      setTimeout(() => reject(Object.assign(new Error("Write timed out"), { code: "unavailable" })), 15000)
-    );
-    await Promise.race([write, timeout]);
+    // Firestore applies the write locally at once and confirms with the server later.
+    // Don't make the person wait on the network: close the form now, report the result when it arrives.
+    state.db
+      .collection(FIRESTORE_COLLECTION)
+      .doc(payload.id)
+      .set(payload)
+      .then(() => {
+        showToast("Saved & synced");
+      })
+      .catch((err) => {
+        console.error("Firestore write failed:", err);
+        const msg = describeFirestoreError(err);
+        setSyncBadge("error", "Sync Error");
+        dom.syncIndicator.title = msg;
+        showToast("Not saved to cloud: " + msg);
+      });
     return;
   }
 
@@ -1106,7 +1171,7 @@ async function handleComposerSubmit(e) {
   try {
     await saveQuest(quest);
     closeComposer();
-    showToast(existing ? "Quest updated" : "Quest saved");
+    if (!state.useFirebase) showToast(existing ? "Quest updated" : "Quest saved");
   } catch (err) {
     console.error("Failed to save quest:", err);
     dom.composerError.textContent = state.useFirebase ? describeFirestoreError(err) : "Could not save quest.";
@@ -1292,7 +1357,7 @@ async function handleReviewSubmit(e) {
       state.activeTab = "diary";
       renderAll();
     }
-    showToast(wasNewlyCompleted ? "Memory added to diary" : "Memory updated");
+    if (!state.useFirebase) showToast(wasNewlyCompleted ? "Memory added to diary" : "Memory updated");
   } catch (err) {
     console.error("Failed to save review:", err);
     dom.reviewError.textContent = state.useFirebase ? describeFirestoreError(err) : "Could not save memory.";
