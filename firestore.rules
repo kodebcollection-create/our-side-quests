@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Shared bucket list for K & D. Passcode is client-side only, so anyone
+    // with the Firebase config can read/write this one collection.
+    match /sideQuests/{questId} {
+      allow read, write: if true;
+    }
+  }
+}

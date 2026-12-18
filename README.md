@@ -36,3 +36,11 @@ Open `http://localhost:8080` and unlock with `K@nd33`.
 3. Under **Project Settings → Your apps**, register a Web app (`</>`).
 4. Copy `firebaseConfig` into the top of `app.js` and redeploy to GitHub Pages, Netlify, Vercel, or Firebase Hosting.
 5. On iPhone Safari (`Share → Add to Home Screen`) or Android Chrome (`Menu → Install app / Add to Home screen`), pin it for a full-screen native-feeling experience.
+
+## Troubleshooting sync / writes
+
+If the sync badge shows **Sync Error** (hover or tap for the exact reason) or saves fail:
+
+1. **Firestore → Rules**: paste the contents of [`firestore.rules`](firestore.rules) and click **Publish**. Test-mode rules expire after 30 days, after which every read and write is rejected.
+2. **Firestore Database** must be created (Build → Firestore Database → Create database).
+3. Photos: **Take Photo** opens the camera, **Choose Photo** opens the photo library.

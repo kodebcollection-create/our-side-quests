@@ -116,6 +116,7 @@ const dom = {
   rankPillsGrid: document.getElementById("rank-pills-grid"),
   reviewNotesInput: document.getElementById("review-notes-input"),
   reviewPhotoInput: document.getElementById("review-photo-input"),
+  reviewCameraInput: document.getElementById("review-camera-input"),
   photoPreviewBox: document.getElementById("photo-preview-box"),
   photoPreviewImg: document.getElementById("photo-preview-img"),
   removePhotoBtn: document.getElementById("remove-photo-btn"),
@@ -216,14 +217,12 @@ function registerServiceWorker() {
 }
 
 function isMobilePhone() {
+  // Phones only: laptops, desktops, touch-screen laptops and tablets never get the install gate.
   const ua = navigator.userAgent || "";
   const isIPhone = /iPhone|iPod/i.test(ua);
   const isAndroidPhone = /Android/i.test(ua) && /Mobile/i.test(ua);
-  const isSmallCoarseTouch =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(pointer: coarse)").matches &&
-    Math.min(window.screen.width, window.screen.height) < 600;
-  return isIPhone || isAndroidPhone || isSmallCoarseTouch;
+  const uaDataMobile = navigator.userAgentData && navigator.userAgentData.mobile === true;
+  return isIPhone || isAndroidPhone || Boolean(uaDataMobile);
 }
 
 function isStandaloneApp() {
@@ -363,6 +362,23 @@ function setSyncBadge(mode, text) {
   }
 }
 
+function describeFirestoreError(err) {
+  const code = (err && err.code) || "";
+  if (code === "permission-denied") {
+    return "Firestore rules are blocking access. In Firebase Console > Firestore > Rules, publish the rules from firestore.rules (test-mode rules expire after 30 days).";
+  }
+  if (code === "failed-precondition" || code === "not-found") {
+    return "Firestore database not created yet. Firebase Console > Build > Firestore Database > Create database.";
+  }
+  if (code === "unavailable" || code === "deadline-exceeded") {
+    return "Cannot reach Firestore (offline or blocked network).";
+  }
+  if (code === "resource-exhausted") {
+    return "Firestore free-tier quota reached for today.";
+  }
+  return "Firestore error: " + (code || (err && err.message) || "unknown");
+}
+
 function initDataStore() {
   if (isFirebaseConfigured()) {
     try {
@@ -370,25 +386,40 @@ function initDataStore() {
         firebase.initializeApp(firebaseConfig);
       }
       state.db = firebase.firestore();
+      // Phones on some networks/PWAs break WebChannel streaming; auto-fallback to long polling.
+      try {
+        state.db.settings({ experimentalAutoDetectLongPolling: true, merge: true });
+      } catch (e) {
+        console.warn("Firestore settings skipped:", e);
+      }
       state.useFirebase = true;
-      setSyncBadge("live", "Live Sync");
-      showToast("Live sync connected");
+      setSyncBadge("local", "Connecting...");
 
       state.unsubscribeFirestore = state.db
         .collection(FIRESTORE_COLLECTION)
         .onSnapshot(
+          { includeMetadataChanges: true },
           (snapshot) => {
             const loaded = [];
             snapshot.forEach((doc) => {
               loaded.push({ id: doc.id, ...doc.data() });
             });
             state.quests = loaded;
+            if (!snapshot.metadata.fromCache) {
+              setSyncBadge("live", "Live Sync");
+              if (!state.syncAnnounced) {
+                state.syncAnnounced = true;
+                showToast("Live sync connected");
+              }
+            }
             renderAll();
           },
           (err) => {
             console.error("Firestore onSnapshot error:", err);
+            const msg = describeFirestoreError(err);
             setSyncBadge("error", "Sync Error");
-            showToast("Cloud sync error — check connection");
+            dom.syncIndicator.title = msg;
+            showToast(msg);
           }
         );
       return;
@@ -435,7 +466,11 @@ async function saveQuest(quest) {
   const payload = { ...quest, updatedAt: Date.now() };
 
   if (state.useFirebase && state.db) {
-    await state.db.collection(FIRESTORE_COLLECTION).doc(payload.id).set(payload);
+    const write = state.db.collection(FIRESTORE_COLLECTION).doc(payload.id).set(payload);
+    const timeout = new Promise((_, reject) =>
+      setTimeout(() => reject(Object.assign(new Error("Write timed out"), { code: "unavailable" })), 15000)
+    );
+    await Promise.race([write, timeout]);
     return;
   }
 
@@ -496,10 +531,11 @@ async function compressImageFile(file) {
     ctx.drawImage(img, 0, 0, targetW, targetH);
   }
 
+  // Firestore documents are capped at 1 MiB, so keep the photo well under ~700 KB.
   let dataUrl = canvas.toDataURL("image/jpeg", 0.75);
-  // Safety guard for Firestore 1MB document limit
-  if (dataUrl.length > 720000) {
-    dataUrl = canvas.toDataURL("image/jpeg", 0.62);
+  for (const q of [0.62, 0.5, 0.4]) {
+    if (dataUrl.length <= 700000) break;
+    dataUrl = canvas.toDataURL("image/jpeg", q);
   }
 
   const approxKb = Math.round((dataUrl.length * 0.75) / 1024);
@@ -1073,8 +1109,8 @@ async function handleComposerSubmit(e) {
     showToast(existing ? "Quest updated" : "Quest saved");
   } catch (err) {
     console.error("Failed to save quest:", err);
-    dom.composerError.textContent = "Could not save quest. Check connection/Firestore rules.";
-    showToast("Cloud sync failed — could not save quest");
+    dom.composerError.textContent = state.useFirebase ? describeFirestoreError(err) : "Could not save quest.";
+    showToast("Could not save quest");
   } finally {
     dom.composerSubmit.disabled = false;
   }
@@ -1119,6 +1155,7 @@ function openReviewSheet(mode, questId) {
   dom.reviewError.textContent = "";
   dom.photoStatus.textContent = "";
   dom.reviewPhotoInput.value = "";
+  dom.reviewCameraInput.value = "";
 
   dom.reviewHeading.textContent = q.title;
   const desc = (q.description || "").trim();
@@ -1191,11 +1228,11 @@ function syncPhotoPreview() {
   if (state.reviewPhotoData) {
     dom.photoPreviewImg.src = state.reviewPhotoData;
     dom.photoPreviewBox.classList.remove("hidden");
-    dom.photoUploadText.textContent = "Replace Memory Photo";
+    dom.photoUploadText.textContent = "Replace Photo";
   } else {
     dom.photoPreviewImg.src = "";
     dom.photoPreviewBox.classList.add("hidden");
-    dom.photoUploadText.textContent = "Add Memory Photo";
+    dom.photoUploadText.textContent = "Choose Photo";
   }
 }
 
@@ -1258,7 +1295,7 @@ async function handleReviewSubmit(e) {
     showToast(wasNewlyCompleted ? "Memory added to diary" : "Memory updated");
   } catch (err) {
     console.error("Failed to save review:", err);
-    dom.reviewError.textContent = "Could not save memory. Check connection/Firestore limits.";
+    dom.reviewError.textContent = state.useFirebase ? describeFirestoreError(err) : "Could not save memory.";
     showToast("Could not save memory");
   } finally {
     dom.reviewSubmit.disabled = false;
@@ -1283,7 +1320,7 @@ async function handleReopenQuest() {
     showToast("Moved back to Upcoming");
   } catch (err) {
     console.error("Failed to move quest back:", err);
-    dom.reviewError.textContent = "Could not move quest back. Check connection/Firestore rules.";
+    dom.reviewError.textContent = state.useFirebase ? describeFirestoreError(err) : "Could not move quest back.";
     showToast("Could not move quest back");
   } finally {
     dom.reopenQuestBtn.disabled = false;
@@ -1431,9 +1468,11 @@ function bindEvents() {
     syncReviewControls();
   });
   dom.reviewPhotoInput.addEventListener("change", handlePhotoSelected);
+  dom.reviewCameraInput.addEventListener("change", handlePhotoSelected);
   dom.removePhotoBtn.addEventListener("click", () => {
     state.reviewPhotoData = "";
     dom.reviewPhotoInput.value = "";
+  dom.reviewCameraInput.value = "";
     dom.photoStatus.textContent = "";
     syncPhotoPreview();
   });

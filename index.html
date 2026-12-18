@@ -473,7 +473,8 @@
             Memory Photo <span class="normal-case font-normal text-[#9E958E]/70">(Optional)</span>
           </span>
 
-          <input id="review-photo-input" type="file" accept="image/*" capture="environment" class="sr-only" />
+          <input id="review-photo-input" type="file" accept="image/*" class="sr-only" />
+          <input id="review-camera-input" type="file" accept="image/*" capture="environment" class="sr-only" />
 
           <div id="photo-preview-box" class="hidden mb-2.5 relative rounded-xl overflow-hidden border border-[#2E2926] bg-[#141211]">
             <img id="photo-preview-img" src="" alt="Memory preview" class="w-full max-h-52 object-cover" />
@@ -487,14 +488,23 @@
             </button>
           </div>
 
-          <label
-            for="review-photo-input"
-            id="photo-upload-label"
-            class="touch-target flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2E2926] bg-[#141211] px-4 py-3 text-sm font-semibold text-[#F5F1ED] hover:border-[#9E958E] transition-colors whitespace-nowrap"
-          >
-            <i data-lucide="camera" class="w-4 h-4 text-[#9E958E]"></i>
-            <span id="photo-upload-text">Add Memory Photo</span>
-          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <label
+              for="review-camera-input"
+              class="touch-target flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2E2926] bg-[#141211] px-3 py-3 text-sm font-semibold text-[#F5F1ED] hover:border-[#9E958E] transition-colors whitespace-nowrap"
+            >
+              <i data-lucide="camera" class="w-4 h-4 text-[#9E958E]"></i>
+              <span>Take Photo</span>
+            </label>
+            <label
+              for="review-photo-input"
+              id="photo-upload-label"
+              class="touch-target flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#2E2926] bg-[#141211] px-3 py-3 text-sm font-semibold text-[#F5F1ED] hover:border-[#9E958E] transition-colors whitespace-nowrap"
+            >
+              <i data-lucide="image" class="w-4 h-4 text-[#9E958E]"></i>
+              <span id="photo-upload-text">Choose Photo</span>
+            </label>
+          </div>
           <p id="photo-status" class="mt-1.5 font-mono text-[11px] text-[#9E958E] min-h-[1rem]"></p>
         </div>
 
